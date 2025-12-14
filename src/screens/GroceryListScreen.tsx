@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Share } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Share, Alert } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { colors } from '../theme/colors';
 import { Check, Share2, Trash2 } from 'lucide-react-native';
+import { storage } from '../utils/storage';
 
 interface GroceryItem {
   id: string; // unique ID based on name or todo_id
@@ -22,6 +23,10 @@ export default function GroceryListScreen() {
 
   const loadGroceries = async () => {
     try {
+      // Load hidden items
+      const hiddenJson = await storage.getItem('hidden_grocery_items');
+      const hiddenIds = hiddenJson ? JSON.parse(hiddenJson) : [];
+
       // 1. Get ingredients from Meal Plans (next 7 days or all future)
       const today = new Date().toISOString().split('T')[0];
       const mealResult = await db.getAllAsync<{ ingredients: string }>(`
@@ -45,35 +50,31 @@ export default function GroceryListScreen() {
       const todoResult = await db.getAllAsync<{ id: number, title: string, is_completed: number }>(`
         SELECT id, title, is_completed 
         FROM todos 
-        WHERE category = 'Groceries' AND is_completed = 0
-      `);
-
-      // 3. Merge lists
-      // For meal plan ingredients, they are just names. We treat them as unchecked items unless we track them separately.
-      // For this MVP, let's just show them.
-      // A better approach: We display 'Meal Plan Items' and 'Manual Items' or merge by name.
-      // Merging by name is tricky if todo status differs.
-      // Let's just create a unified list. 
-      // Note: 'GroceryItem' interface uses ID. For meal plan items, usage of name as ID is fragile if duplicates exist, but okay for MVP.
+        WHERE category = 'Groceries'
+      `); // Removed is_completed filter to show all, but we can filter if needed. The request implies unifying.
 
       const groceryList: GroceryItem[] = [];
 
       // Add meal plan ingredients
       allIngredients.forEach(name => {
-        groceryList.push({
-          id: `mp_${name}`,
-          name: name,
-          checked: false,
-          isManual: false
-        });
+        const id = `mp_${name}`;
+        if (!hiddenIds.includes(id)) {
+          groceryList.push({
+            id,
+            name: name,
+            checked: false,
+            isManual: false
+          });
+        }
       });
 
       // Add manual todos
       todoResult.forEach(todo => {
-        // Avoid duplicates if name matches? Maybe. 
-        // For now, let's keep them separate or just push.
+        const id = `todo_${todo.id}`;
+        // Verify todo isn't hidden? Manual todos are deleted via DB normally, but if we hide them they stay in DB but hidden.
+        // Let's rely on DB deletion for manual todos.
         groceryList.push({
-          id: `todo_${todo.id}`,
+          id,
           name: todo.title,
           checked: todo.is_completed === 1,
           isManual: true,
@@ -97,11 +98,20 @@ export default function GroceryListScreen() {
       // Update manual todo in DB
       await db.runAsync('UPDATE todos SET is_completed = ? WHERE id = ?', newChecked ? 1 : 0, item.todoId);
     }
-    // For meal plan items, we don't persist state in this simple view (it resets on reload), 
-    // unless we add a 'grocery_status' table. For MVP, ephemeral state is acceptable or we could simple not allow checking them off permanently?
-    // Actually, users expect check off to work.
-    // Solution: If checked, maybe add a 'completed' todo? 
-    // For now, let's just keep local state for MP items.
+  };
+
+  const handleDelete = async (item: GroceryItem) => {
+    if (item.isManual && item.todoId) {
+      // Delete from DB
+      await db.runAsync('DELETE FROM todos WHERE id = ?', item.todoId);
+    } else {
+      // Hide locally
+      const hiddenJson = await storage.getItem('hidden_grocery_items');
+      const hiddenIds: string[] = hiddenJson ? JSON.parse(hiddenJson) : [];
+      hiddenIds.push(item.id);
+      await storage.setItem('hidden_grocery_items', JSON.stringify(hiddenIds));
+    }
+    setItems(prev => prev.filter(i => i.id !== item.id));
   };
 
   const handleShare = async () => {
@@ -112,12 +122,17 @@ export default function GroceryListScreen() {
   };
 
   const renderItem = ({ item }: { item: GroceryItem }) => (
-    <TouchableOpacity style={styles.itemRow} onPress={() => toggleItem(item)}>
-      <View style={[styles.checkbox, item.checked && styles.checkedBox]}>
-        {item.checked && <Check size={16} color="#fff" />}
-      </View>
-      <Text style={[styles.itemText, item.checked && styles.checkedText]}>{item.name}</Text>
-    </TouchableOpacity>
+    <View style={styles.itemRow}>
+      <TouchableOpacity style={styles.itemContent} onPress={() => toggleItem(item)}>
+        <View style={[styles.checkbox, item.checked && styles.checkedBox]}>
+          {item.checked && <Check size={16} color="#fff" />}
+        </View>
+        <Text style={[styles.itemText, item.checked && styles.checkedText]}>{item.name}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => handleDelete(item)} style={styles.deleteBtn}>
+        <Trash2 size={20} color="#ff6b6b" />
+      </TouchableOpacity>
+    </View>
   );
 
   return (
@@ -162,6 +177,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingTop: 50,
   },
   title: {
     fontSize: 24,
@@ -183,9 +199,15 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f8f9fa',
+  },
+  itemContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
   checkbox: {
     width: 24,
@@ -207,6 +229,9 @@ const styles = StyleSheet.create({
   checkedText: {
     textDecorationLine: 'line-through',
     color: '#aaa',
+  },
+  deleteBtn: {
+    padding: 8,
   },
   emptyState: {
     flex: 1,

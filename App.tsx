@@ -38,13 +38,9 @@ export default function App() {
       await initDatabase(db);
       await seedDatabase(db);
 
-      try {
-        const hasSeen = await storage.getItem('hasSeenOnboarding');
-        setShowOnboarding(hasSeen !== 'true');
-      } catch (e) {
-        console.warn('Error checking onboarding status:', e);
-        setShowOnboarding(true);
-      }
+
+      // We no longer block for onboarding here; we let HomeScreen handle the Welcome Modal
+      setShowOnboarding(false);
 
       // Initialize notifications in the background
       import('./src/utils/notifications')
@@ -69,15 +65,13 @@ export default function App() {
     }
   }, [appIsReady]);
 
-  const handleOnboardingComplete = useCallback(async () => {
-    try {
-      await storage.setItem('hasSeenOnboarding', 'true');
-      setShowOnboarding(false);
-    } catch (e) {
+  const handleOnboardingComplete = useCallback(() => {
+    // Update state immediately for better UX
+    setShowOnboarding(false);
+    // Persist asynchronously
+    storage.setItem('hasSeenOnboarding', 'true').catch(e => {
       console.warn('Error saving onboarding status:', e);
-      // Still proceed even if storage fails
-      setShowOnboarding(false);
-    }
+    });
   }, []);
 
   if (!appIsReady || initializing) {
@@ -125,10 +119,7 @@ export default function App() {
 }
 
 function MainContent({ showOnboarding, onComplete }: { showOnboarding: boolean; onComplete: () => void }) {
-  if (showOnboarding) {
-    return <OnboardingScreen onComplete={onComplete} />;
-  }
-
+  // Always render the main app
   return (
     <NavigationContainer>
       <RootNavigator />

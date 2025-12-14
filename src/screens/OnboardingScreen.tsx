@@ -48,7 +48,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
   };
 
   const handleSkip = () => {
-    onComplete();
+    flatListRef.current?.scrollToIndex({ index: slides.length - 1 });
   };
 
   const renderItem = ({ item }: { item: typeof slides[0] }) => {

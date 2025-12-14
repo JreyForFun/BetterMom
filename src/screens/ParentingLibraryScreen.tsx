@@ -165,8 +165,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    margin: 16,
-    marginBottom: 0,
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 12,
     paddingHorizontal: 16,
     borderRadius: 12,
     height: 50,
@@ -180,8 +181,8 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   progressContainer: {
-    padding: 16,
-    paddingBottom: 0,
+    paddingHorizontal: 16,
+    paddingBottom: 4,
   },
   progressText: {
     fontSize: 12,
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   filterContainer: {
-    paddingVertical: 16,
+    paddingVertical: 12,
   },
   filterScroll: {
     paddingHorizontal: 16,

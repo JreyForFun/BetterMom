@@ -49,7 +49,7 @@ export default function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
     animationTimeout.current = setTimeout(() => {
       console.log('Splash screen timeout reached, proceeding to app');
       onFinish();
-    }, 2000);
+    }, 1000);
 
     // Cleanup
     return () => {

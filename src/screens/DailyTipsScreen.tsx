@@ -130,7 +130,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    margin: 16,
+    marginTop: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
     paddingHorizontal: 16,
     borderRadius: 12,
     height: 50,
@@ -147,7 +149,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   categoriesContainer: {
-    marginBottom: 8,
+    marginBottom: 16,
   },
   categoriesList: {
     paddingHorizontal: 16,

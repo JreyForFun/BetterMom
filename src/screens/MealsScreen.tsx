@@ -28,13 +28,31 @@ export default function MealsScreen({ navigation }: any) {
   // Add Meal Logic
   const [showAddMealModal, setShowAddMealModal] = useState(false);
   const [newMeal, setNewMeal] = useState({ name: '', category: 'Dinner', ingredients: '', instructions: '' });
+  const [ingredientInput, setIngredientInput] = useState('');
+  const [ingredientsList, setIngredientsList] = useState<string[]>([]);
+  const [selectorSearchQuery, setSelectorSearchQuery] = useState('');
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
 
   const handleAddNewMeal = async () => {
     if (!newMeal.name.trim()) return;
-    await addMeal(db, newMeal.name, newMeal.category, newMeal.ingredients, newMeal.instructions);
+    const finalIngredients = ingredientsList.length > 0 ? ingredientsList.join('\n') : newMeal.ingredients;
+    await addMeal(db, newMeal.name, newMeal.category, finalIngredients, newMeal.instructions);
     setShowAddMealModal(false);
-    setNewMeal({ name: '', category: 'Dinner', ingredients: '', instructions: '' });
+    resetForm();
     fetchMeals();
+  };
+
+  const resetForm = () => {
+    setNewMeal({ name: '', category: 'Dinner', ingredients: '', instructions: '' });
+    setIngredientsList([]);
+    setIngredientInput('');
+    setIsCustomCategory(false);
+  };
+
+  const handleRemoveMeal = async (date: Date, type: string) => {
+    const dStr = date.toISOString().split('T')[0];
+    await updateMealPlan(db, dStr, type, null, '');
+    fetchPlan();
   };
 
   // Generate dates for the displayed week
@@ -152,10 +170,23 @@ export default function MealsScreen({ navigation }: any) {
                   style={[styles.mealSlot, item ? styles.filledSlot : styles.emptySlot]}
                   onPress={() => handleSlotPress(date, type)}
                 >
-                  <Text style={styles.slotLabel}>{type}</Text>
-                  <Text style={item ? styles.mealName : styles.addText} numberOfLines={1}>
-                    {item ? item.meal_name : '+ Add'}
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.slotLabel}>{type}</Text>
+                    <Text style={item ? styles.mealName : styles.addText} numberOfLines={1}>
+                      {item ? item.meal_name : '+ Add'}
+                    </Text>
+                  </View>
+                  {item && item.meal_id && (
+                    <TouchableOpacity
+                      style={styles.removeSlotBtn}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        handleRemoveMeal(date, type);
+                      }}
+                    >
+                      <X size={14} color="#999" />
+                    </TouchableOpacity>
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -262,8 +293,17 @@ export default function MealsScreen({ navigation }: any) {
               <X color="#333" size={24} />
             </TouchableOpacity>
           </View>
+          <View style={styles.searchContainer}>
+            <Search size={20} color="#666" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search meals..."
+              value={selectorSearchQuery}
+              onChangeText={setSelectorSearchQuery}
+            />
+          </View>
           <FlatList
-            data={meals}
+            data={meals.filter(m => m.name.toLowerCase().includes(selectorSearchQuery.toLowerCase()))}
             keyExtractor={item => item.id.toString()}
             renderItem={({ item }) => (
               <TouchableOpacity style={styles.modalItem} onPress={() => handleSelectMeal(item)}>
@@ -298,25 +338,69 @@ export default function MealsScreen({ navigation }: any) {
 
               <Text style={styles.label}>Category</Text>
               <View style={styles.optionRow}>
-                {['Breakfast', 'Lunch', 'Dinner', 'Snack'].map(cat => (
+                {['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Custom'].map(cat => (
                   <TouchableOpacity
                     key={cat}
-                    style={[styles.optionChip, newMeal.category === cat && styles.activeOptionChip]}
-                    onPress={() => setNewMeal({ ...newMeal, category: cat })}
+                    style={[styles.optionChip, (newMeal.category === cat || (cat === 'Custom' && isCustomCategory)) && styles.activeOptionChip]}
+                    onPress={() => {
+                      if (cat === 'Custom') {
+                        setIsCustomCategory(true);
+                        setNewMeal({ ...newMeal, category: '' });
+                      } else {
+                        setIsCustomCategory(false);
+                        setNewMeal({ ...newMeal, category: cat });
+                      }
+                    }}
                   >
-                    <Text style={[styles.optionText, newMeal.category === cat && styles.activeOptionText]}>{cat}</Text>
+                    <Text style={[styles.optionText, (newMeal.category === cat || (cat === 'Custom' && isCustomCategory)) && styles.activeOptionText]}>{cat}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
+              {isCustomCategory && (
+                <TextInput
+                  style={[styles.input, { marginTop: -8 }]}
+                  placeholder="Enter custom category"
+                  value={newMeal.category}
+                  onChangeText={(text) => setNewMeal({ ...newMeal, category: text })}
+                />
+              )}
 
               <Text style={styles.label}>Ingredients</Text>
-              <TextInput
-                style={[styles.input, { height: 80 }]}
-                placeholder="List ingredients..."
-                multiline
-                value={newMeal.ingredients}
-                onChangeText={(text) => setNewMeal({ ...newMeal, ingredients: text })}
-              />
+              <View style={styles.ingredientInputRow}>
+                <TextInput
+                  style={[styles.input, { flex: 1, marginBottom: 0 }]}
+                  placeholder="Add ingredient"
+                  value={ingredientInput}
+                  onChangeText={setIngredientInput}
+                  onSubmitEditing={() => {
+                    if (ingredientInput.trim()) {
+                      setIngredientsList(prev => [...prev, ingredientInput.trim()]);
+                      setIngredientInput('');
+                    }
+                  }}
+                />
+                <TouchableOpacity
+                  style={[styles.optionChip, { marginLeft: 8, marginBottom: 0, paddingHorizontal: 12, backgroundColor: colors.secondary }]}
+                  onPress={() => {
+                    if (ingredientInput.trim()) {
+                      setIngredientsList(prev => [...prev, ingredientInput.trim()]);
+                      setIngredientInput('');
+                    }
+                  }}
+                >
+                  <Plus size={20} color="#fff" />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.ingredientsList}>
+                {ingredientsList.map((ing, idx) => (
+                  <View key={idx} style={styles.ingredientChip}>
+                    <Text style={styles.ingredientText}>{ing}</Text>
+                    <TouchableOpacity onPress={() => setIngredientsList(prev => prev.filter((_, i) => i !== idx))}>
+                      <X size={14} color="#666" />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
 
               <Text style={styles.label}>Instructions</Text>
               <TextInput
@@ -628,5 +712,32 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  removeSlotBtn: {
+    padding: 4,
+  },
+  ingredientInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  ingredientsList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  ingredientChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#e9ecef',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    gap: 6,
+  },
+  ingredientText: {
+    color: '#333',
+    fontSize: 14,
   },
 });

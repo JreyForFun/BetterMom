@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Share } from 'react
 import { useSQLiteContext } from 'expo-sqlite';
 import { colors } from '../theme/colors';
 import { getQuotes, toggleQuoteFavorite, Quote } from '../db/db-service';
-import { Heart, Share2, Quote as QuoteIcon } from 'lucide-react-native';
+import { Heart, Share2, Quote as QuoteIcon, Search, X } from 'lucide-react-native';
+import { TextInput } from 'react-native';
 
 const TABS = ['All', 'Favorites'];
 
@@ -11,15 +12,16 @@ export default function QuotesScreen() {
   const db = useSQLiteContext();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selectedTab, setSelectedTab] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchQuotes = useCallback(async () => {
-    const allQuotes = await getQuotes(db);
+    const allQuotes = await getQuotes(db, searchQuery);
     if (selectedTab === 'Favorites') {
       setQuotes(allQuotes.filter(q => q.is_favorite === 1));
     } else {
       setQuotes(allQuotes);
     }
-  }, [db, selectedTab]);
+  }, [db, selectedTab, searchQuery]);
 
   useEffect(() => {
     fetchQuotes();
@@ -57,6 +59,21 @@ export default function QuotesScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.searchContainer}>
+        <Search size={20} color="#666" style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search quotes..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <X size={18} color="#666" />
+          </TouchableOpacity>
+        )}
+      </View>
+
       <View style={styles.tabs}>
         {TABS.map(tab => (
           <TouchableOpacity
@@ -149,5 +166,28 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     padding: 8,
-  }
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    marginHorizontal: 16,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    height: 50,
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+  },
 });

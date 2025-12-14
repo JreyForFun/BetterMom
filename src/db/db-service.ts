@@ -542,8 +542,17 @@ export interface Quote {
   date_shown: string;
 }
 
-export async function getQuotes(db: SQLiteDatabase) {
-  return await db.getAllAsync<Quote>('SELECT * FROM quotes ORDER BY is_favorite DESC, id DESC');
+export async function getQuotes(db: SQLiteDatabase, searchQuery?: string) {
+  let query = 'SELECT * FROM quotes';
+  const params: any[] = [];
+
+  if (searchQuery) {
+    query += ' WHERE text LIKE ? OR author LIKE ?';
+    params.push(`%${searchQuery}%`, `%${searchQuery}%`);
+  }
+
+  query += ' ORDER BY is_favorite DESC, id DESC';
+  return await db.getAllAsync<Quote>(query, params);
 }
 
 export async function toggleQuoteFavorite(db: SQLiteDatabase, id: number, currentStatus: number) {

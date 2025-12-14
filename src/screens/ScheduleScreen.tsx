@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, Platform, ScrollView, Share, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, Platform, ScrollView, Share, Alert, KeyboardAvoidingView } from 'react-native';
+
 import { useSQLiteContext } from 'expo-sqlite';
 import { colors } from '../theme/colors';
 import { getEventsForDay, addEvent, deleteEvent, updateEvent, type ScheduleEvent } from '../db/db-service';
@@ -377,7 +378,6 @@ export default function ScheduleScreen() {
                 ]}
                 onPress={() => {
                   setSelectedDate(date);
-                  setViewMode('week');
                 }}
               >
                 <Text style={[
@@ -499,7 +499,10 @@ export default function ScheduleScreen() {
 
       {/* Add/Edit Event Modal */}
       <Modal visible={showAddModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingEvent ? 'Edit Event' : 'Add Event'}</Text>
@@ -511,7 +514,7 @@ export default function ScheduleScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalBody}>
+            <ScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 20 }}>
               <Text style={styles.label}>Title *</Text>
               <TextInput
                 style={styles.input}
@@ -528,9 +531,12 @@ export default function ScheduleScreen() {
                     <TextInput
                       style={styles.timePickerInput}
                       value={startHour}
-                      onChangeText={(text) => {
-                        const num = parseInt(text) || 1;
-                        if (num >= 1 && num <= 12) setStartHour(num.toString().padStart(2, '0'));
+                      onChangeText={setStartHour}
+                      onBlur={() => {
+                        let num = parseInt(startHour) || 0;
+                        if (num < 1) num = 1;
+                        if (num > 12) num = 12;
+                        setStartHour(num.toString().padStart(2, '0'));
                       }}
                       keyboardType="number-pad"
                       maxLength={2}
@@ -541,9 +547,12 @@ export default function ScheduleScreen() {
                     <TextInput
                       style={styles.timePickerInput}
                       value={startMinute}
-                      onChangeText={(text) => {
-                        const num = parseInt(text) || 0;
-                        if (num >= 0 && num <= 59) setStartMinute(num.toString().padStart(2, '0'));
+                      onChangeText={setStartMinute}
+                      onBlur={() => {
+                        let num = parseInt(startMinute) || 0;
+                        if (num < 0) num = 0;
+                        if (num > 59) num = 59;
+                        setStartMinute(num.toString().padStart(2, '0'));
                       }}
                       keyboardType="number-pad"
                       maxLength={2}
@@ -572,9 +581,12 @@ export default function ScheduleScreen() {
                     <TextInput
                       style={styles.timePickerInput}
                       value={endHour}
-                      onChangeText={(text) => {
-                        const num = parseInt(text) || 1;
-                        if (num >= 1 && num <= 12) setEndHour(num.toString().padStart(2, '0'));
+                      onChangeText={setEndHour}
+                      onBlur={() => {
+                        let num = parseInt(endHour) || 0;
+                        if (num < 1) num = 1;
+                        if (num > 12) num = 12;
+                        setEndHour(num.toString().padStart(2, '0'));
                       }}
                       keyboardType="number-pad"
                       maxLength={2}
@@ -585,9 +597,12 @@ export default function ScheduleScreen() {
                     <TextInput
                       style={styles.timePickerInput}
                       value={endMinute}
-                      onChangeText={(text) => {
-                        const num = parseInt(text) || 0;
-                        if (num >= 0 && num <= 59) setEndMinute(num.toString().padStart(2, '0'));
+                      onChangeText={setEndMinute}
+                      onBlur={() => {
+                        let num = parseInt(endMinute) || 0;
+                        if (num < 0) num = 0;
+                        if (num > 59) num = 59;
+                        setEndMinute(num.toString().padStart(2, '0'));
                       }}
                       keyboardType="number-pad"
                       maxLength={2}
@@ -700,7 +715,7 @@ export default function ScheduleScreen() {
               <Text style={styles.saveButtonText}>{editingEvent ? 'Update Event' : 'Add Event'}</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Event Detail Modal */}
@@ -840,7 +855,8 @@ export default function ScheduleScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#f8f9fa',
+    paddingTop: 50,
   },
   viewModeToggle: {
     flexDirection: 'row',
@@ -1159,7 +1175,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   timeRow: {
-    flexDirection: 'row',
+    flexDirection: 'column',
     gap: 12,
   },
   timeInput: {

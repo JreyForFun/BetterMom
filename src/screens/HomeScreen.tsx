@@ -1,24 +1,51 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Share, ActivityIndicator } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../theme/colors';
 import { getDashboardData, type DashboardData } from '../db/db-service';
-import { Sun, Calendar, CheckSquare, Utensils, Lightbulb, Heart, Share2, RotateCw, Plus } from 'lucide-react-native';
+import { Sun, Calendar, CheckSquare, Utensils, Lightbulb, Heart, Share2, RotateCw, Plus, AlertCircle } from 'lucide-react-native';
+
+import { storage } from '../utils/storage';
+import WelcomeModal from '../components/WelcomeModal';
 
 export default function HomeScreen({ navigation }: any) {
   const db = useSQLiteContext();
   const [data, setData] = useState<DashboardData | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showWelcome, setShowWelcome] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
+      setError(null);
+      // Only show full screen loader if we don't have data yet
+      if (!data) setLoading(true);
+
       const dashboardData = await getDashboardData(db);
       setData(dashboardData);
     } catch (error) {
       console.error('Error loading dashboard data:', error);
+      setError('Failed to load dashboard.');
+    } finally {
+      setLoading(false);
     }
   }, [db]);
+
+  useEffect(() => {
+    const checkWelcome = async () => {
+      try {
+        const hasSeen = await storage.getItem('hasSeenOnboarding');
+        if (hasSeen !== 'true') {
+          setShowWelcome(true);
+        }
+      } catch (e) {
+        console.warn('Error checking welcome status', e);
+      }
+    };
+    checkWelcome();
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -34,7 +61,26 @@ export default function HomeScreen({ navigation }: any) {
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
-  if (!data) return <View style={styles.container} />;
+  if (loading && !data) {
+    return (
+      <View style={[styles.container, styles.center]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loadingText}>Preparing your day...</Text>
+      </View>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <View style={[styles.container, styles.center]}>
+        <AlertCircle size={48} color={colors.secondary} />
+        <Text style={styles.errorText}>{error || 'Something went wrong'}</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={loadData}>
+          <Text style={styles.retryBtnText}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   const progressPercent = data.todoStats.total > 0
     ? Math.round((data.todoStats.completed / data.todoStats.total) * 100)
@@ -195,6 +241,14 @@ export default function HomeScreen({ navigation }: any) {
           <CheckSquare color="#fff" size={24} />
         </TouchableOpacity>
       </View>
+
+      <WelcomeModal
+        visible={showWelcome}
+        onDismiss={() => {
+          setShowWelcome(false);
+          storage.setItem('hasSeenOnboarding', 'true').catch(console.warn);
+        }}
+      />
     </View>
   );
 }
@@ -440,5 +494,34 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 8,
-  }
+  },
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: colors.primary,
+    fontWeight: '500',
+  },
+  errorText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  retryBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: colors.primary,
+    borderRadius: 30,
+  },
+  retryBtnText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
 });

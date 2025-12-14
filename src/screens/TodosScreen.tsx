@@ -221,11 +221,11 @@ export default function TodosScreen() {
           ) : null}
         </View>
         <View style={styles.progressRow}>
-          <View style={[styles.progressBar, { width: `${Math.min(Math.max(item.progress ?? 0, 0), 100)}%` }]} />
-          <Text style={styles.progressText}>{Math.min(Math.max(item.progress ?? 0, 0), 100)}%</Text>
+          <View style={[styles.progressBar, { width: `${item.is_completed === 1 ? 100 : Math.min(Math.max(item.progress ?? 0, 0), 100)}%` }]} />
+          <Text style={styles.progressText}>{item.is_completed === 1 ? 100 : Math.min(Math.max(item.progress ?? 0, 0), 100)}%</Text>
         </View>
         <View style={styles.tags}>
-          <View style={[styles.tag, { backgroundColor: '#f0f0f0' }]}>
+          <View style={[styles.tag, { backgroundColor: '#fff', borderWidth: 1, borderColor: '#eee' }]}>
             <Text style={styles.tagText}>{item.category}</Text>
           </View>
           {item.priority === 'High' && (
@@ -615,10 +615,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+    paddingTop: 50,
   },
   filterContainer: {
     padding: 12,
-    backgroundColor: '#fff',
+    backgroundColor: '#f8f9fa',
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
   },
@@ -870,7 +871,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
-    minHeight: 450,
+    height: '85%',
   },
   modalHeader: {
     flexDirection: 'row',
